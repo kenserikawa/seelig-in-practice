@@ -24,7 +24,7 @@ test('semanas de lunes a domingo, también con cambio de hora', () => {
   assert.equal(weekRange('2026-12-14').start, '2026-12-14');
   assert.deepEqual(weekRange('2026-10-25'), { start: '2026-10-19', end: '2026-10-25' });
   assert.equal(weekRange('2026-03-29').start, '2026-03-23');
-  assert.equal(weekRange('2026-11-08').start, '2026-11-02'); // cambio de hora en EE. UU. (1 nov)
+  assert.equal(weekRange('2026-11-08').start, '2026-11-02');
   assert.equal(shiftWeek('2026-12-10', -1), '2026-12-03');
   assert.equal(shiftWeek('2026-10-22', 1), '2026-10-29');
 });
@@ -63,12 +63,12 @@ test('título de la semana', () => {
 });
 
 test('fecha del repaso: la elegida si es razonable, si no la de por defecto', () => {
-  const now = new Date(2026, 11, 11, 1, 0); // de madrugada: por defecto, el día anterior
+  const now = new Date(2026, 11, 11, 1, 0);
   assert.equal(reviewDateFor(null, now), '2026-12-10');
   assert.equal(reviewDateFor('', now), '2026-12-10');
   assert.equal(reviewDateFor('2026-12-01', now), '2026-12-01');
   assert.equal(reviewDateFor('2026-12-11', now), '2026-12-11');
-  assert.equal(reviewDateFor('2026-12-12', now), '2026-12-10'); // futuro
-  assert.equal(reviewDateFor('0002-12-10', now), '2026-12-10'); // año a medio teclear
-  assert.equal(reviewDateFor('2026-02-30', now), '2026-12-10'); // no existe
+  assert.equal(reviewDateFor('2026-12-12', now), '2026-12-10');
+  assert.equal(reviewDateFor('0002-12-10', now), '2026-12-10');
+  assert.equal(reviewDateFor('2026-02-30', now), '2026-12-10');
 });

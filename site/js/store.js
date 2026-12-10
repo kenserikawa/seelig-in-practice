@@ -1,5 +1,3 @@
-// Guardado en el navegador. Nunca borra en silencio: si lo guardado no se
-// puede leer, se aparta una copia antes de empezar de cero.
 import { emptyData, isValidEntry } from './core.js';
 
 export const STORAGE_KEY = 'buenasuerte.v1';
@@ -39,7 +37,6 @@ export function createStore(storage) {
       try {
         storage.setItem(`${STORAGE_KEY}.corrupto.${Date.now()}`, raw);
       } catch {
-        // Sin espacio para la copia: el original sigue intacto hasta el próximo guardado.
       }
       return { data: emptyData(), warning: WARNINGS.corrupt };
     },
@@ -54,9 +51,6 @@ export function createStore(storage) {
       }
     },
 
-    // Aplica un cambio sobre lo último guardado (otra pestaña puede haber
-    // escrito entre medias), no sobre lo que esta pestaña cargó al abrirse.
-    // Si no se puede leer lo guardado, parte de la copia en memoria.
     update(mutator, current) {
       const fresh = this.load();
       const base = fresh.warning ? current : fresh.data;
@@ -66,7 +60,6 @@ export function createStore(storage) {
   };
 }
 
-// Pide al navegador que no vacíe estos datos cuando le falte espacio.
 export async function requestPersistence(nav = globalThis.navigator) {
   try {
     return (await nav?.storage?.persist?.()) === true;
