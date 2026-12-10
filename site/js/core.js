@@ -164,6 +164,21 @@ export function formatDayTitle(key) {
   return dayTitleFormat.format(fromDateKey(key));
 }
 
+const monthName = new Intl.DateTimeFormat('es-ES', { month: 'long' });
+
+// «Semana del 7 al 13 de diciembre»; el año solo aparece si no es el actual.
+export function formatWeekTitle(start, end, now) {
+  const a = fromDateKey(start);
+  const b = fromDateKey(end);
+  const year = (d) => (d.getFullYear() !== now.getFullYear() || a.getFullYear() !== b.getFullYear() ? ` de ${d.getFullYear()}` : '');
+  const endText = `${b.getDate()} de ${monthName.format(b)}${year(b)}`;
+  if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()) {
+    return `Semana del ${a.getDate()} al ${endText}`;
+  }
+  const startYear = a.getFullYear() !== b.getFullYear() ? ` de ${a.getFullYear()}` : '';
+  return `Semana del ${a.getDate()} de ${monthName.format(a)}${startYear} al ${endText}`;
+}
+
 // ---------------------------------------------------------------------------
 // Copia de seguridad, importación y recordatorio
 // ---------------------------------------------------------------------------

@@ -1,11 +1,11 @@
 import { createStore, requestPersistence } from './store.js';
-import { h } from './ui.js';
 import { renderAbout } from './views/about.js';
 import { renderToday } from './views/today.js';
+import { renderWeek } from './views/week.js';
 
 const ROUTES = {
   '#hoy': renderToday,
-  '#semana': (root) => root.append(h('h1', { tabindex: '-1' }, 'Semana')),
+  '#semana': renderWeek,
   '#idea': (root, ctx) => renderAbout(root, ctx, { intro: false }),
 };
 const DEFAULT_ROUTE = '#hoy';
