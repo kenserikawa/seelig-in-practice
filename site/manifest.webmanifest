@@ -1,0 +1,16 @@
+{
+  "name": "Diario de la Buena Suerte",
+  "short_name": "Buena Suerte",
+  "description": "Repaso de cada noche: apunta lo que te ha pasado y distingue la suerte de la Buena Suerte que siembras tú.",
+  "lang": "es",
+  "start_url": "./#hoy",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "img/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

@@ -21,9 +21,15 @@ Un «Por ver» que abre algo pasa a Buena Suerte; si no abre nada, queda como **
 
 La vista **Semana** muestra el poso: un frasco que se llena con un grano por cada hecho. Sin rachas, puntos ni comparaciones.
 
+Toca un hecho para corregirlo o borrarlo; borrar y resolver un «Por ver» se pueden deshacer desde el aviso que aparece abajo. En el móvil se puede añadir a la pantalla de inicio.
+
 ## Privacidad
 
-La página no envía tus datos a ningún sitio y no carga nada de terceros (ni analítica, ni fuentes externas). Todo se guarda en el `localStorage` de tu navegador. El navegador puede borrarlo si no usas la página en mucho tiempo, así que exporta una copia de vez en cuando desde «Sobre la idea».
+La página no envía tus datos a ningún sitio y no carga nada de terceros (ni analítica, ni fuentes externas). Todo se guarda en el `localStorage` de tu navegador. El navegador puede borrarlo si no usas la página en mucho tiempo, así que exporta una copia de vez en cuando desde «La idea» → «Copia de tus apuntes».
+
+## Diseño
+
+Sigue las directrices de [Zenkit](https://rgdlr.github.io/zenkit): blanco y negro, la letra del sistema y un único azul; el color de cada categoría aparece solo en sus iconos y en los granos del poso. Tiene modo oscuro, respeta «reducir movimiento», se usa entera con teclado y cumple los contrastes WCAG AA. Las reglas de Zenkit para agentes están en `.claude/skills/` (licencia MIT, ver `ZENKIT-LICENSE`) y las normas de código en `CLAUDE.md`.
 
 ## Desarrollo
 
@@ -39,7 +45,9 @@ npm run deploy    # publica site/ en kenserikawa.github.io/seelig-in-practice co
 site/            lo que se publica
   js/core.js     clasificación, fechas, copia, recordatorio (sin DOM)
   js/store.js    guardado en localStorage
-  js/views/      Hoy, Semana y Sobre la idea
+  js/ui.js       piezas de interfaz: iconos, segmentos, hojas y avisos
+  js/app.js      rutas, guardado y repintado
+  js/views/      Hoy, Semana y La idea
 test/            tests de core y store
 docs/superpowers diseño y plan
 ```
