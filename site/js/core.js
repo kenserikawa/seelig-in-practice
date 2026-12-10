@@ -163,3 +163,122 @@ const dayTitleFormat = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 
 export function formatDayTitle(key) {
   return dayTitleFormat.format(fromDateKey(key));
 }
+
+// ---------------------------------------------------------------------------
+// Copia de seguridad, importación y recordatorio
+// ---------------------------------------------------------------------------
+
+export function emptyData() {
+  return { version: 1, entries: [], settings: { introSeen: false, reminderTime: '22:00', lastExportAt: null } };
+}
+
+export function serializeExport(data, now) {
+  return JSON.stringify(
+    { app: 'buena-suerte', version: 1, exportedAt: now.toISOString(), entries: data.entries, settings: data.settings },
+    null,
+    2,
+  );
+}
+
+const IMPORT_ERRORS = {
+  invalid: 'No es un fichero de copia válido.',
+  newer: 'Esta copia es de una versión más nueva de la app.',
+  damaged: 'La copia tiene hechos dañados; no se ha importado nada.',
+};
+
+export function parseImport(text) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { ok: false, error: IMPORT_ERRORS.invalid };
+  }
+  if (!raw || typeof raw !== 'object' || raw.app !== 'buena-suerte' || !Number.isInteger(raw.version)) {
+    return { ok: false, error: IMPORT_ERRORS.invalid };
+  }
+  if (raw.version > 1) return { ok: false, error: IMPORT_ERRORS.newer };
+  if (!Array.isArray(raw.entries)) return { ok: false, error: IMPORT_ERRORS.invalid };
+  if (!raw.entries.every(isValidEntry)) return { ok: false, error: IMPORT_ERRORS.damaged };
+  const base = emptyData();
+  const settings = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+  return {
+    ok: true,
+    data: {
+      version: 1,
+      entries: raw.entries,
+      settings: {
+        introSeen: typeof settings.introSeen === 'boolean' ? settings.introSeen : base.settings.introSeen,
+        reminderTime: TIME_RE.test(settings.reminderTime) ? settings.reminderTime : base.settings.reminderTime,
+        lastExportAt: isIsoString(settings.lastExportAt) ? settings.lastExportAt : base.settings.lastExportAt,
+      },
+    },
+  };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function lastExportText(iso, now) {
+  if (!iso) return 'Aún no has hecho ninguna copia';
+  const then = fromDateKey(toDateKey(new Date(iso)));
+  const today = fromDateKey(toDateKey(now));
+  const days = Math.round((today - then) / DAY_MS); // redondeo: los días de cambio de hora no duran 24 h
+  if (days <= 0) return 'Última copia: hoy';
+  return `Última copia: hace ${days} ${days === 1 ? 'día' : 'días'}`;
+}
+
+const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+const icsText = (s) => s.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+
+// RFC 5545: líneas de 75 octetos como mucho; la continuación empieza por un espacio.
+function foldIcsLine(line) {
+  const encoder = new TextEncoder();
+  const parts = [];
+  let current = '';
+  let bytes = 0;
+  for (const ch of line) {
+    const size = encoder.encode(ch).length;
+    const limit = parts.length === 0 ? 75 : 74;
+    if (bytes + size > limit) {
+      parts.push(current);
+      current = '';
+      bytes = 0;
+    }
+    current += ch;
+    bytes += size;
+  }
+  parts.push(current);
+  return parts.join('\r\n ');
+}
+
+const utcStamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+
+export function buildIcs({ time, url, now }) {
+  const m = TIME_RE.exec(time);
+  if (!m) throw new Error('La hora no es válida.');
+  const day = toDateKey(now).replace(/-/g, '');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//seelig-in-practice//Diario de la Buena Suerte//ES',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:repaso-${now.getTime()}@seelig-in-practice`,
+    `DTSTAMP:${utcStamp(now)}`,
+    `DTSTART:${day}T${m[1]}${m[2]}00`,
+    'DURATION:PT10M',
+    'RRULE:FREQ=DAILY',
+    `SUMMARY:${icsText('Repaso de la Buena Suerte')}`,
+    `DESCRIPTION:${icsText(`Cinco minutos para separar el azar de lo que has sembrado hoy. ${url}`)}`,
+    `URL:${url}`,
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${icsText('Repaso de la Buena Suerte')}`,
+    'TRIGGER:PT0M',
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
+}
