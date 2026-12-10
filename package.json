@@ -1,0 +1,12 @@
+{
+  "name": "seelig-in-practice",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Diario de la Buena Suerte: separa cada noche el azar de lo que siembras.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test && TZ=America/Los_Angeles node --test",
+    "serve": "python3 -m http.server 8080 -d site"
+  },
+  "license": "MIT"
+}
