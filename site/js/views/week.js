@@ -6,21 +6,21 @@ import { categoryBadge, h, icon } from '../ui.js';
 
 let weekKey = null; // un día cualquiera de la semana que se está viendo
 
-const MAX_STAGGER = 40; // a partir de aquí los granos caen todos juntos
+const MAX_STAGGER = 10; // a partir de aquí los granos caen todos juntos
 
 function plural(n, one, many) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
 // El poso: un frasco que se llena desde abajo, un grano por hecho, en orden de día.
-function posoJar(summary) {
+function posoJar(summary, animate) {
   const entries = summary.days.flatMap((day) => day.entries);
   const description = CATEGORIES
     .filter((c) => summary.counts[c] > 0)
     .map((c) => `${summary.counts[c]} ${CATEGORY_LABELS[c]}`)
     .join(', ');
   const jar = h('div', {
-    class: 'jar',
+    class: animate ? 'jar is-animated' : 'jar',
     role: 'img',
     'aria-label': entries.length ? `El poso de esta semana: ${description}.` : 'El poso de esta semana está vacío.',
   });
@@ -61,7 +61,7 @@ function dayBlock(day) {
         h('p', { class: 'entry__text' }, entry.text)))));
 }
 
-export function renderWeek(root, ctx) {
+export function renderWeek(root, ctx, { animate = false } = {}) {
   const now = ctx.now();
   const today = toDateKey(now);
   const current = defaultReviewDate(now);
@@ -88,7 +88,7 @@ export function renderWeek(root, ctx) {
       h('p', { class: 'muted' }, total
         ? `${plural(total, 'hecho apuntado', 'hechos apuntados')} esta semana. Cada grano es uno, y caen en el orden en que pasaron.`
         : 'Aún no hay nada en el poso de esta semana.'),
-      h('div', { class: 'poso' }, posoJar(summary), countsList(summary)),
+      h('div', { class: 'poso' }, posoJar(summary, animate), countsList(summary)),
       total || !isCurrentWeek ? null : h('p', {}, h('a', { href: '#hoy' }, 'Haz el repaso de hoy'))),
     seeds.length
       ? h('section', { class: 'section', 'aria-labelledby': 'seeds-title' },

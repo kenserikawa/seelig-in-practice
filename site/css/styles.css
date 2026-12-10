@@ -165,7 +165,8 @@ a { color: inherit; }
 
 .page:focus { outline: none; }
 
-.page > * + * { margin-top: var(--space-6); }
+.page > * + *,
+.page-flow > * + * { margin-top: var(--space-6); }
 
 .section > * + * { margin-top: var(--space-3); }
 
@@ -391,6 +392,7 @@ legend { padding: 0; margin-bottom: var(--space-2); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
@@ -517,8 +519,12 @@ legend { padding: 0; margin-bottom: var(--space-2); }
   place-items: center;
   width: 2.1rem;
   height: 2.1rem;
-  animation: drop 320ms var(--ease) backwards;
-  animation-delay: calc(var(--i, 0) * 30ms);
+}
+
+/* Solo al entrar en la vista: los granos caen una vez, no en cada cambio. */
+.jar.is-animated .grain {
+  animation: drop 240ms var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * 20ms);
 }
 
 .grain .icon { width: 1.6rem; height: 1.6rem; }

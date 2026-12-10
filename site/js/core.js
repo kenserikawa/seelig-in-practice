@@ -128,6 +128,15 @@ export function defaultReviewDate(now) {
   return now.getHours() < 4 ? addDays(key, -1) : key;
 }
 
+const OLDEST_REVIEW = '2000-01-01';
+
+// La fecha que se está repasando: la elegida si es real y razonable (ni
+// futura ni un año a medio teclear); si no, la de por defecto.
+export function reviewDateFor(selected, now) {
+  if (isDateKey(selected) && selected >= OLDEST_REVIEW && selected <= toDateKey(now)) return selected;
+  return defaultReviewDate(now);
+}
+
 export function weekRange(key) {
   const offset = (fromDateKey(key).getDay() + 6) % 7; // lunes = 0
   const start = addDays(key, -offset);

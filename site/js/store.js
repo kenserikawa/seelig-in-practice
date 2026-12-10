@@ -53,6 +53,16 @@ export function createStore(storage) {
         return false;
       }
     },
+
+    // Aplica un cambio sobre lo último guardado (otra pestaña puede haber
+    // escrito entre medias), no sobre lo que esta pestaña cargó al abrirse.
+    // Si no se puede leer lo guardado, parte de la copia en memoria.
+    update(mutator, current) {
+      const fresh = this.load();
+      const base = fresh.warning ? current : fresh.data;
+      const data = mutator(structuredClone(base));
+      return { data, saved: this.save(data) };
+    },
   };
 }
 

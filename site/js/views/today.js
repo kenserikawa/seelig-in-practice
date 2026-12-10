@@ -1,4 +1,4 @@
-import { MAX_TEXT, categorize, createEntry, defaultReviewDate, formatDayTitle, toDateKey, updateEntry } from '../core.js';
+import { MAX_TEXT, categorize, createEntry, formatDayTitle, reviewDateFor, toDateKey, updateEntry } from '../core.js';
 import { categoryBadge, h } from '../ui.js';
 
 const HINTS = [
@@ -12,6 +12,8 @@ const HINTS = [
 let selectedDate = null;
 let editingId = null;
 let lastSavedId = null;
+const emptyDraft = () => ({ text: '', depended: '', door: '' });
+let draft = emptyDraft(); // lo que se está escribiendo (no se pierde al repintar)
 
 function choice(name, value, label, checked) {
   return h('label', { class: 'choice' },
@@ -19,28 +21,43 @@ function choice(name, value, label, checked) {
     h('span', {}, label));
 }
 
-function readAnswers(form) {
-  const depended = form.elements.depended.value;
-  const door = form.elements.door.value;
+function readForm(form) {
   return {
     text: form.elements.text.value,
+    depended: form.elements.depended.value,
+    door: form.elements.door.value,
+  };
+}
+
+function toAnswers({ text, depended, door }) {
+  return {
+    text,
     dependedOnMe: depended === '' ? null : depended === 'yes',
     opensDoor: depended === 'yes' && door ? door : null,
   };
 }
 
-function buildForm(ctx, date, editing) {
+function fromEntry(entry) {
+  return {
+    text: entry.text,
+    depended: entry.dependedOnMe ? 'yes' : 'no',
+    door: entry.opensDoor ?? '',
+  };
+}
+
+function buildForm(ctx, editing) {
+  const values = editing ? fromEntry(editing) : draft;
   const text = h('textarea', {
     id: 'entry-text', name: 'text', rows: '3', maxlength: String(MAX_TEXT),
     'aria-describedby': 'entry-count',
-  }, editing?.text ?? '');
+  }, values.text);
   const count = h('p', { id: 'entry-count', class: 'counter' });
   const q2 = h('fieldset', { class: 'field', id: 'q-door' },
     h('legend', {}, '¿Abre una puerta nueva?'),
     h('div', { class: 'choices' },
-      choice('door', 'yes', 'Sí', editing?.opensDoor === 'yes'),
-      choice('door', 'maybe', 'Quizá', editing?.opensDoor === 'maybe'),
-      choice('door', 'no', 'No', editing?.opensDoor === 'no')));
+      choice('door', 'yes', 'Sí', values.door === 'yes'),
+      choice('door', 'maybe', 'Quizá', values.door === 'maybe'),
+      choice('door', 'no', 'No', values.door === 'no')));
   const preview = h('p', { class: 'preview', 'aria-live': 'polite' });
   const error = h('p', { class: 'error', role: 'alert' });
   const submit = h('button', { type: 'submit', class: 'btn btn--primary' }, editing ? 'Guardar cambios' : 'Guardar');
@@ -53,15 +70,17 @@ function buildForm(ctx, date, editing) {
     h('fieldset', { class: 'field' },
       h('legend', {}, '¿Dependía de ti?'),
       h('div', { class: 'choices' },
-        choice('depended', 'yes', 'Sí', editing?.dependedOnMe === true),
-        choice('depended', 'no', 'No', editing?.dependedOnMe === false))),
+        choice('depended', 'yes', 'Sí', values.depended === 'yes'),
+        choice('depended', 'no', 'No', values.depended === 'no'))),
     q2,
     preview,
     error,
     h('div', { class: 'actions' }, submit, cancel));
 
   const sync = () => {
-    const answers = readAnswers(form);
+    const current = readForm(form);
+    if (!editing) draft = current;
+    const answers = toAnswers(current);
     count.textContent = `${answers.text.length} / ${MAX_TEXT}`;
     q2.hidden = answers.dependedOnMe !== true;
     if (q2.hidden) for (const radio of form.elements.door) radio.checked = false;
@@ -79,15 +98,19 @@ function buildForm(ctx, date, editing) {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     error.textContent = '';
-    const answers = readAnswers(form);
+    const answers = toAnswers(readForm(form));
     let entry;
     try {
-      entry = editing ? updateEntry(editing, answers) : createEntry({ date, ...answers }, { now: ctx.now() });
+      // La fecha se calcula al guardar: la página puede llevar abierta desde ayer.
+      entry = editing
+        ? updateEntry(editing, answers)
+        : createEntry({ date: reviewDateFor(selectedDate, ctx.now()), ...answers }, { now: ctx.now() });
     } catch (e) {
       error.textContent = e.message;
       return;
     }
-    editingId = null;
+    if (editing) editingId = null;
+    else draft = emptyDraft();
     lastSavedId = entry.id;
     ctx.update((d) => ({
       ...d,
@@ -118,34 +141,49 @@ function entryItem(ctx, entry) {
       h('button', { type: 'button', class: 'btn btn--link', onclick: remove, 'aria-label': `Borrar «${entry.text}»` }, 'Borrar')));
 }
 
-export function renderToday(root, ctx) {
-  const now = ctx.now();
-  const today = toDateKey(now);
-  const date = selectedDate && selectedDate <= today ? selectedDate : defaultReviewDate(now);
+function dayContent(ctx, date) {
   const editing = ctx.data.entries.find((e) => e.id === editingId && e.date === date) ?? null;
   if (!editing) editingId = null;
   const entries = ctx.data.entries.filter((e) => e.date === date).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-
-  const dateInput = h('input', { type: 'date', id: 'review-date', value: date, max: today });
-  dateInput.addEventListener('change', () => {
-    selectedDate = dateInput.value && dateInput.value <= today ? dateInput.value : null;
-    editingId = null;
-    ctx.refresh({ focus: '#review-date' });
-  });
-
-  root.append(
-    h('section', { class: 'section' },
-      h('h1', { class: 'hero-title', tabindex: '-1' }, `Repaso del ${formatDayTitle(date)}`),
-      h('div', { class: 'date-picker' }, h('label', { for: 'review-date', class: 'small muted' }, 'Día del repaso'), dateInput)),
+  const content = [
     h('section', { class: 'section hints', 'aria-labelledby': 'hints-title' },
       h('h2', { id: 'hints-title', class: 'hints__title' }, 'Pistas para recordar el día'),
       h('ul', {}, HINTS.map((hint) => h('li', {}, hint)))),
-    buildForm(ctx, date, editing),
+    buildForm(ctx, editing),
     h('section', { class: 'section', 'aria-labelledby': 'day-title' },
       h('h2', { id: 'day-title' }, 'Lo que has apuntado'),
       entries.length
         ? h('ul', { class: 'entries' }, entries.map((entry) => entryItem(ctx, entry)))
         : h('p', { class: 'muted' }, 'Aún no hay nada apuntado en este día. Empieza por lo primero que recuerdes.')),
-  );
+  ];
   lastSavedId = null;
+  return content;
+}
+
+export function renderToday(root, ctx) {
+  const now = ctx.now();
+  let date = reviewDateFor(selectedDate, now);
+  const title = h('h1', { class: 'hero-title', tabindex: '-1' }, `Repaso del ${formatDayTitle(date)}`);
+  const body = h('div', { class: 'page-flow' }, dayContent(ctx, date));
+  const dateInput = h('input', { type: 'date', id: 'review-date', value: date, max: toDateKey(now) });
+
+  // Se actualiza sin repintar el selector: así no se pierde el foco al teclear la fecha.
+  dateInput.addEventListener('change', () => {
+    if (dateInput.value === '') selectedDate = null;
+    else if (reviewDateFor(dateInput.value, ctx.now()) === dateInput.value) selectedDate = dateInput.value;
+    else return; // año a medio teclear o fecha futura: se espera a que termine
+    const next = reviewDateFor(selectedDate, ctx.now());
+    if (next === date) return;
+    date = next;
+    editingId = null;
+    title.textContent = `Repaso del ${formatDayTitle(date)}`;
+    body.replaceChildren(...dayContent(ctx, date));
+  });
+
+  root.append(
+    h('section', { class: 'section' },
+      title,
+      h('div', { class: 'date-picker' }, h('label', { for: 'review-date', class: 'small muted' }, 'Día del repaso'), dateInput)),
+    body,
+  );
 }

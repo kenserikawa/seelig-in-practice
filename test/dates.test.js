@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createEntry, resolveEntry, toDateKey, fromDateKey, defaultReviewDate,
-  weekRange, shiftWeek, summarizeWeek, pendingSeeds, formatDayTitle, formatWeekTitle,
+  weekRange, shiftWeek, summarizeWeek, pendingSeeds, formatDayTitle, formatWeekTitle, reviewDateFor,
 } from '../site/js/core.js';
 
 test('claves de fecha locales', () => {
@@ -60,4 +60,15 @@ test('título de la semana', () => {
   assert.equal(formatWeekTitle('2026-11-30', '2026-12-06', now), 'Semana del 30 de noviembre al 6 de diciembre');
   assert.equal(formatWeekTitle('2025-12-29', '2026-01-04', now), 'Semana del 29 de diciembre de 2025 al 4 de enero de 2026');
   assert.equal(formatWeekTitle('2025-11-03', '2025-11-09', now), 'Semana del 3 al 9 de noviembre de 2025');
+});
+
+test('fecha del repaso: la elegida si es razonable, si no la de por defecto', () => {
+  const now = new Date(2026, 11, 11, 1, 0); // de madrugada: por defecto, el día anterior
+  assert.equal(reviewDateFor(null, now), '2026-12-10');
+  assert.equal(reviewDateFor('', now), '2026-12-10');
+  assert.equal(reviewDateFor('2026-12-01', now), '2026-12-01');
+  assert.equal(reviewDateFor('2026-12-11', now), '2026-12-11');
+  assert.equal(reviewDateFor('2026-12-12', now), '2026-12-10'); // futuro
+  assert.equal(reviewDateFor('0002-12-10', now), '2026-12-10'); // año a medio teclear
+  assert.equal(reviewDateFor('2026-02-30', now), '2026-12-10'); // no existe
 });

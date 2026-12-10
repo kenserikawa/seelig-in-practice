@@ -1,4 +1,4 @@
-import { createStore, requestPersistence } from './store.js';
+import { STORAGE_KEY, createStore, requestPersistence } from './store.js';
 import { renderAbout } from './views/about.js';
 import { renderToday } from './views/today.js';
 import { renderWeek } from './views/week.js';
@@ -41,8 +41,9 @@ const ctx = {
   // Aplica un cambio, lo guarda y vuelve a pintar.
   // opts: { focus: selector a enfocar, notice: texto a mostrar, go: ruta, render: false para no repintar }
   update(mutator, opts = {}) {
-    data = mutator(structuredClone(data));
-    const saved = store.save(data);
+    const result = store.update(mutator, data);
+    data = result.data;
+    const saved = result.saved;
     if (!saved) {
       showNotice('No se ha podido guardar en este navegador. Lo que apuntes ahora se perderá al cerrar la página.');
     } else {
@@ -72,7 +73,9 @@ const ctx = {
   appUrl: new URL('.', location.href).href,
 };
 
-function render() {
+// opts.animate: solo al entrar en una vista, no al repintar tras un cambio.
+function render({ animate = false } = {}) {
+  const focusedId = main.contains(document.activeElement) ? document.activeElement.id : '';
   const intro = !data.settings.introSeen;
   const route = currentRoute();
   masthead.classList.toggle('is-intro', intro);
@@ -82,15 +85,36 @@ function render() {
   }
   main.replaceChildren();
   if (intro) renderAbout(main, ctx, { intro: true });
-  else ROUTES[route](main, ctx);
+  else ROUTES[route](main, ctx, { animate });
+  if (focusedId) document.getElementById(focusedId)?.focus();
+}
+
+// Vuelve a leer lo guardado: otra pestaña puede haber escrito, o la página
+// puede llevar horas abierta (y el «hoy» haber cambiado).
+function reloadFromStorage() {
+  const fresh = store.load();
+  if (!fresh.warning) data = fresh.data;
+  render();
 }
 
 window.addEventListener('hashchange', () => {
   showNotice('');
-  render();
+  render({ animate: true });
   main.querySelector('h1')?.focus();
   window.scrollTo(0, 0);
 });
 
+window.addEventListener('storage', (event) => {
+  if (event.key === STORAGE_KEY || event.key === null) reloadFromStorage();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') reloadFromStorage();
+});
+
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) reloadFromStorage();
+});
+
 showNotice(loaded.warning);
-render();
+render({ animate: true });
