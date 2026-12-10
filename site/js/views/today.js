@@ -1,25 +1,22 @@
-import { MAX_TEXT, categorize, createEntry, formatDayTitle, reviewDateFor, toDateKey, updateEntry } from '../core.js';
-import { categoryBadge, h } from '../ui.js';
+import {
+  CATEGORY_LABELS, MAX_TEXT, categorize, createEntry, formatDayTitle, hintAt, reviewDateFor, reviewTitle,
+  toDateKey, updateEntry, withEntry, withoutEntry,
+} from '../core.js';
+import { glyph, h, icon, openSheet, segmented, showToast } from '../ui.js';
 
-const HINTS = [
-  '¿Qué te pasó que no esperabas?',
-  '¿Qué pequeño riesgo asumiste?',
-  '¿A quién diste las gracias?',
-  '¿Qué dejaste para otro día?',
-];
+const COUNTER_FROM = 240;
+const DEPENDED_OPTIONS = [['yes', 'Sí'], ['no', 'No']];
+const DOOR_OPTIONS = [['yes', 'Sí'], ['maybe', 'Quizá'], ['no', 'No']];
+const RELATIVE_TITLES = ['Hoy', 'Ayer'];
 
-// Estado de la vista que sobrevive a los repintados.
 let selectedDate = null;
-let editingId = null;
+let datePickerOpen = false;
 let lastSavedId = null;
 const emptyDraft = () => ({ text: '', depended: '', door: '' });
-let draft = emptyDraft(); // lo que se está escribiendo (no se pierde al repintar)
+let draft = emptyDraft();
 
-function choice(name, value, label, checked) {
-  return h('label', { class: 'choice' },
-    h('input', { type: 'radio', name, value, checked }),
-    h('span', {}, label));
-}
+const byCreation = (a, b) => a.createdAt.localeCompare(b.createdAt);
+const rowId = (entry) => `entry-${entry.id}`;
 
 function readForm(form) {
   return {
@@ -45,145 +42,189 @@ function fromEntry(entry) {
   };
 }
 
-function buildForm(ctx, editing) {
-  const values = editing ? fromEntry(editing) : draft;
+function entryForm({ values, outcome = null, idPrefix, submitLabel, hint = null, autofocus = false, stickySubmit = false, secondaryAction = null, onChange, onSubmit }) {
+  const textId = `${idPrefix}text`;
+  const counterId = `${idPrefix}count`;
   const text = h('textarea', {
-    id: 'entry-text', name: 'text', rows: '3', maxlength: String(MAX_TEXT),
-    'aria-describedby': 'entry-count',
+    id: textId, name: 'text', class: 'text-input', rows: '3', maxlength: String(MAX_TEXT),
+    placeholder: hint, autofocus, 'aria-describedby': counterId,
   }, values.text);
-  const count = h('p', { id: 'entry-count', class: 'counter' });
-  const q2 = h('fieldset', { class: 'field', id: 'q-door' },
-    h('legend', {}, '¿Abre una puerta nueva?'),
-    h('div', { class: 'choices' },
-      choice('door', 'yes', 'Sí', values.door === 'yes'),
-      choice('door', 'maybe', 'Quizá', values.door === 'maybe'),
-      choice('door', 'no', 'No', values.door === 'no')));
+  const counter = h('p', { id: counterId, class: 'counter' });
+  const door = segmented({ name: 'door', legend: '¿Abre una puerta nueva?', options: DOOR_OPTIONS, value: values.door, id: `${idPrefix}door` });
   const preview = h('p', { class: 'preview', 'aria-live': 'polite' });
   const error = h('p', { class: 'error', role: 'alert' });
-  const submit = h('button', { type: 'submit', class: 'btn btn--primary' }, editing ? 'Guardar cambios' : 'Guardar');
-  const cancel = editing
-    ? h('button', { type: 'button', class: 'btn btn--link', onclick: () => { editingId = null; ctx.refresh({ focus: '#entry-text' }); } }, 'Cancelar')
-    : null;
+  const submit = h('button', {
+    type: 'submit',
+    class: `button button--primary button--block${stickySubmit ? ' entry-form__submit' : ''}`,
+  }, submitLabel);
 
   const form = h('form', { class: 'entry-form', novalidate: true },
-    h('div', { class: 'field' }, h('label', { for: 'entry-text' }, editing ? 'Editar el hecho' : '¿Qué ha pasado?'), text, count),
-    h('fieldset', { class: 'field' },
-      h('legend', {}, '¿Dependía de ti?'),
-      h('div', { class: 'choices' },
-        choice('depended', 'yes', 'Sí', values.depended === 'yes'),
-        choice('depended', 'no', 'No', values.depended === 'no'))),
-    q2,
+    h('div', { class: 'field' }, h('label', { for: textId, class: 'field__label' }, '¿Qué ha pasado?'), text, counter),
+    segmented({ name: 'depended', legend: '¿Dependía de ti?', options: DEPENDED_OPTIONS, value: values.depended }),
+    door,
     preview,
     error,
-    h('div', { class: 'actions' }, submit, cancel));
+    submit,
+    secondaryAction);
 
-  const sync = () => {
+  let ready = false;
+  const sync = ({ reveal }) => {
     const current = readForm(form);
-    if (!editing) draft = current;
+    onChange?.(current);
     const answers = toAnswers(current);
-    count.textContent = `${answers.text.length} / ${MAX_TEXT}`;
-    q2.hidden = answers.dependedOnMe !== true;
-    if (q2.hidden) for (const radio of form.elements.door) radio.checked = false;
-    const ready = answers.text.trim() && answers.dependedOnMe !== null && (answers.dependedOnMe === false || answers.opensDoor);
+    counter.textContent = `${answers.text.length} / ${MAX_TEXT}`;
+    counter.hidden = answers.text.length < COUNTER_FROM;
+    const showDoor = answers.dependedOnMe === true;
+    if (showDoor && door.hidden && reveal) door.classList.add('is-revealed');
+    door.hidden = !showDoor;
+    if (!showDoor) for (const radio of form.elements.door) radio.checked = false;
+    ready = Boolean(answers.text.trim()) && answers.dependedOnMe !== null && (answers.dependedOnMe === false || Boolean(answers.opensDoor));
     submit.disabled = !ready;
     preview.replaceChildren();
     if (ready) {
-      const category = categorize({ ...answers, outcome: null });
-      preview.append('Quedará como ', categoryBadge(category));
+      const category = categorize({ ...answers, outcome: answers.opensDoor === 'maybe' ? outcome : null });
+      preview.append('Quedará como', icon(category), h('strong', {}, CATEGORY_LABELS[category]));
     }
   };
 
-  form.addEventListener('input', sync);
-  form.addEventListener('change', sync);
+  form.addEventListener('input', () => sync({ reveal: true }));
+  form.addEventListener('change', () => sync({ reveal: true }));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (!ready) return;
     error.textContent = '';
-    const answers = toAnswers(readForm(form));
-    let entry;
     try {
-      // La fecha se calcula al guardar: la página puede llevar abierta desde ayer.
-      entry = editing
-        ? updateEntry(editing, answers)
-        : createEntry({ date: reviewDateFor(selectedDate, ctx.now()), ...answers }, { now: ctx.now() });
+      onSubmit(toAnswers(readForm(form)));
     } catch (e) {
       error.textContent = e.message;
-      return;
     }
-    if (editing) editingId = null;
-    else draft = emptyDraft();
-    lastSavedId = entry.id;
-    ctx.update((d) => ({
-      ...d,
-      entries: editing ? d.entries.map((x) => (x.id === entry.id ? entry : x)) : [...d.entries, entry],
-    }), { focus: '#entry-text' });
   });
 
-  sync();
+  sync({ reveal: false });
   return form;
 }
 
-function entryItem(ctx, entry) {
+function openEditor(ctx, entry) {
+  let sheet = null;
+  const remove = h('button', { type: 'button', class: 'button button--danger' }, 'Borrar');
+  remove.addEventListener('click', () => {
+    ctx.update((d) => ({ ...d, entries: withoutEntry(d.entries, entry.id) }));
+    sheet.close();
+    const toast = showToast({
+      message: `Borrado: ${entry.text}`,
+      actionLabel: 'Deshacer',
+      onAction: () => {
+        ctx.update((d) => ({ ...d, entries: withEntry(d.entries, entry) }));
+        document.getElementById(rowId(entry))?.focus();
+      },
+      fallbackFocus: () => document.getElementById('entry-text'),
+    });
+    toast.action.focus();
+  });
+
+  const form = entryForm({
+    values: fromEntry(entry),
+    outcome: entry.outcome,
+    idPrefix: 'edit-',
+    submitLabel: 'Guardar cambios',
+    autofocus: true,
+    secondaryAction: remove,
+    onSubmit: (answers) => {
+      const updated = updateEntry(entry, answers);
+      ctx.update((d) => ({ ...d, entries: withEntry(d.entries, updated) }));
+      sheet.close(document.getElementById(rowId(entry)));
+    },
+  });
+
+  sheet = openSheet({ title: 'Editar', content: form, returnFocus: () => document.getElementById(rowId(entry)) });
+}
+
+function entryRow(ctx, entry) {
   const category = categorize(entry);
-  const edit = () => {
-    editingId = entry.id;
-    ctx.refresh({ focus: '#entry-text' });
-  };
-  const remove = () => {
-    if (!window.confirm(`¿Borrar «${entry.text}»?`)) return;
-    if (editingId === entry.id) editingId = null;
-    ctx.update((d) => ({ ...d, entries: d.entries.filter((x) => x.id !== entry.id) }), { focus: '#entry-text' });
-  };
-  return h('li', { class: `entry${entry.id === lastSavedId ? ' is-new' : ''}` },
-    categoryBadge(category),
-    h('p', { class: 'entry__text' }, entry.text),
-    h('div', { class: 'entry__actions' },
-      h('button', { type: 'button', class: 'btn btn--link', onclick: edit, 'aria-label': `Editar «${entry.text}»` }, 'Editar'),
-      h('button', { type: 'button', class: 'btn btn--link', onclick: remove, 'aria-label': `Borrar «${entry.text}»` }, 'Borrar')));
+  return h('button', {
+    type: 'button',
+    id: rowId(entry),
+    class: `row row--action${entry.id === lastSavedId ? ' is-new' : ''}`,
+    'aria-haspopup': 'dialog',
+    onclick: () => openEditor(ctx, entry),
+  },
+  icon(category),
+  h('span', { class: 'row__text' }, h('span', { class: 'visually-hidden' }, 'Editar: '), entry.text),
+  h('span', { class: 'row__meta' }, CATEGORY_LABELS[category]),
+  glyph('chevron-right'));
 }
 
 function dayContent(ctx, date) {
-  const editing = ctx.data.entries.find((e) => e.id === editingId && e.date === date) ?? null;
-  if (!editing) editingId = null;
-  const entries = ctx.data.entries.filter((e) => e.date === date).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const content = [
-    h('section', { class: 'section hints', 'aria-labelledby': 'hints-title' },
-      h('h2', { id: 'hints-title', class: 'hints__title' }, 'Pistas para recordar el día'),
-      h('ul', {}, HINTS.map((hint) => h('li', {}, hint)))),
-    buildForm(ctx, editing),
-    h('section', { class: 'section', 'aria-labelledby': 'day-title' },
-      h('h2', { id: 'day-title' }, 'Lo que has apuntado'),
-      entries.length
-        ? h('ul', { class: 'entries' }, entries.map((entry) => entryItem(ctx, entry)))
-        : h('p', { class: 'muted' }, 'Aún no hay nada apuntado en este día. Empieza por lo primero que recuerdes.')),
-  ];
+  const entries = ctx.data.entries.filter((e) => e.date === date).sort(byCreation);
+  const form = entryForm({
+    values: draft,
+    idPrefix: 'entry-',
+    submitLabel: 'Guardar',
+    hint: hintAt(entries.length),
+    stickySubmit: true,
+    onChange: (values) => {
+      draft = values;
+    },
+    onSubmit: (answers) => {
+      const entry = createEntry({ date: reviewDateFor(selectedDate, ctx.now()), ...answers }, { now: ctx.now() });
+      draft = emptyDraft();
+      lastSavedId = entry.id;
+      ctx.update((d) => ({ ...d, entries: withEntry(d.entries, entry) }), { focus: '#entry-text' });
+    },
+  });
+  const list = entries.length
+    ? h('ul', { class: 'rows' }, entries.map((entry) => h('li', {}, entryRow(ctx, entry))))
+    : h('p', { class: 'muted' }, 'Aún no hay nada apuntado este día.');
   lastSavedId = null;
-  return content;
+  return [
+    form,
+    h('section', { class: 'section', 'aria-labelledby': 'day-title' }, h('h2', { id: 'day-title' }, 'Lo que has apuntado'), list),
+  ];
 }
 
 export function renderToday(root, ctx) {
   const now = ctx.now();
   let date = reviewDateFor(selectedDate, now);
-  const title = h('h1', { class: 'hero-title', tabindex: '-1' }, `Repaso del ${formatDayTitle(date)}`);
-  const body = h('div', { class: 'page-flow' }, dayContent(ctx, date));
+  const title = h('h1', { tabindex: '-1' });
+  const toggleLabel = h('span', {});
+  const toggle = h('button', {
+    type: 'button', id: 'date-toggle', class: 'date-toggle',
+    'aria-expanded': String(datePickerOpen), 'aria-controls': 'date-field',
+  }, toggleLabel, glyph('chevron-down'));
   const dateInput = h('input', { type: 'date', id: 'review-date', value: date, max: toDateKey(now) });
+  const dateField = h('div', { class: 'date-field', id: 'date-field', hidden: !datePickerOpen },
+    h('label', { for: 'review-date' }, 'Día del repaso'), dateInput);
+  const body = h('div', { class: 'view-body' });
 
-  // Se actualiza sin repintar el selector: así no se pierde el foco al teclear la fecha.
+  const paint = () => {
+    title.textContent = reviewTitle(date, ctx.now());
+    toggleLabel.textContent = RELATIVE_TITLES.includes(title.textContent) ? formatDayTitle(date) : 'Cambiar día';
+    body.replaceChildren(...dayContent(ctx, date));
+  };
+
+  toggle.addEventListener('click', () => {
+    datePickerOpen = !datePickerOpen;
+    toggle.setAttribute('aria-expanded', String(datePickerOpen));
+    dateField.hidden = !datePickerOpen;
+    if (!datePickerOpen) return;
+    dateInput.focus();
+    try {
+      dateInput.showPicker();
+    } catch {
+      dateInput.focus();
+    }
+  });
+
   dateInput.addEventListener('change', () => {
     if (dateInput.value === '') selectedDate = null;
     else if (reviewDateFor(dateInput.value, ctx.now()) === dateInput.value) selectedDate = dateInput.value;
-    else return; // año a medio teclear o fecha futura: se espera a que termine
+    else return;
     const next = reviewDateFor(selectedDate, ctx.now());
     if (next === date) return;
     date = next;
-    editingId = null;
-    title.textContent = `Repaso del ${formatDayTitle(date)}`;
-    body.replaceChildren(...dayContent(ctx, date));
+    paint();
   });
 
-  root.append(
-    h('section', { class: 'section' },
-      title,
-      h('div', { class: 'date-picker' }, h('label', { for: 'review-date', class: 'small muted' }, 'Día del repaso'), dateInput)),
-    body,
-  );
+  paint();
+  root.append(h('div', { class: 'view' }, h('header', { class: 'view-header' }, title, toggle, dateField), body));
 }

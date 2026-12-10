@@ -1,19 +1,24 @@
 import {
-  CATEGORIES, CATEGORY_LABELS, categorize, defaultReviewDate, formatDayTitle, formatWeekTitle,
-  pendingSeeds, resolveEntry, shiftWeek, summarizeWeek, toDateKey, weekRange,
+  CATEGORIES, CATEGORY_LABELS, categorize, defaultReviewDate, formatDayTitle, formatWeekRange,
+  pendingSeeds, resolveEntry, shiftWeek, summarizeWeek, toDateKey, weekRange, withEntry,
 } from '../core.js';
-import { categoryBadge, h, icon } from '../ui.js';
+import { glyph, h, icon, showToast } from '../ui.js';
 
-let weekKey = null; // un día cualquiera de la semana que se está viendo
+const MAX_STAGGER = 10;
+const RESOLVED_MESSAGE = {
+  opened: 'Ahora es Buena Suerte',
+  'not-opened': 'Ahora es Buena intención',
+};
 
-const MAX_STAGGER = 10; // a partir de aquí los granos caen todos juntos
+let weekKey = null;
+
+const seedId = (entry) => `seed-${entry.id}`;
 
 function plural(n, one, many) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-// El poso: un frasco que se llena desde abajo, un grano por hecho, en orden de día.
-function posoJar(summary, animate) {
+function sedimentJar(summary, animate) {
   const entries = summary.days.flatMap((day) => day.entries);
   const description = CATEGORIES
     .filter((c) => summary.counts[c] > 0)
@@ -25,7 +30,7 @@ function posoJar(summary, animate) {
     'aria-label': entries.length ? `El poso de esta semana: ${description}.` : 'El poso de esta semana está vacío.',
   });
   entries.forEach((entry, i) => {
-    const grain = h('span', { class: `grain cat-${categorize(entry)}` }, icon(categorize(entry)));
+    const grain = h('span', { class: 'grain' }, icon(categorize(entry)));
     grain.style.setProperty('--i', String(Math.min(i, MAX_STAGGER)));
     jar.append(grain);
   });
@@ -34,31 +39,51 @@ function posoJar(summary, animate) {
 
 function countsList(summary) {
   return h('ul', { class: 'counts' },
-    CATEGORIES.map((c) => h('li', {}, categoryBadge(c), h('span', { class: 'counts__n' }, String(summary.counts[c])))));
+    CATEGORIES.map((c) => h('li', {},
+      icon(c),
+      h('span', {}, CATEGORY_LABELS[c]),
+      h('span', { class: 'counts__n' }, String(summary.counts[c])))));
 }
 
 function seedItem(ctx, entry) {
   const resolve = (outcome) => {
     ctx.update((d) => ({
       ...d,
-      entries: d.entries.map((e) => (e.id === entry.id ? resolveEntry(e, outcome, ctx.now()) : e)),
-    }), { focus: '#seeds-title' });
+      entries: d.entries.map((e) => (e.id === entry.id && categorize(e) === 'por-ver' ? resolveEntry(e, outcome, ctx.now()) : e)),
+    }));
+    const toast = showToast({
+      message: RESOLVED_MESSAGE[outcome],
+      actionLabel: 'Deshacer',
+      onAction: () => {
+        ctx.update((d) => ({ ...d, entries: withEntry(d.entries, entry) }));
+        document.getElementById(seedId(entry))?.querySelector('button')?.focus();
+      },
+      fallbackFocus: () => document.getElementById('seeds-title'),
+    });
+    toast.action.focus();
   };
-  return h('li', { class: 'seed' },
-    h('p', { class: 'seed__date small muted' }, formatDayTitle(entry.date)),
-    h('p', { class: 'seed__text' }, entry.text),
-    h('div', { class: 'actions' },
-      h('button', { type: 'button', class: 'btn', onclick: () => resolve('opened'), 'aria-label': `Abrió algo: «${entry.text}»` }, 'Abrió algo'),
-      h('button', { type: 'button', class: 'btn', onclick: () => resolve('not-opened'), 'aria-label': `No abrió: «${entry.text}»` }, 'No abrió')));
+  return h('li', { class: 'seed', id: seedId(entry) },
+    h('div', { class: 'seed__head' },
+      icon('por-ver'),
+      h('div', {},
+        h('p', { class: 'row__text' }, entry.text),
+        h('p', { class: 'seed__date' }, formatDayTitle(entry.date)))),
+    h('div', { class: 'actions seed__actions' },
+      h('button', { type: 'button', class: 'button', onclick: () => resolve('opened'), 'aria-label': `Abrió algo: ${entry.text}` }, 'Abrió algo'),
+      h('button', { type: 'button', class: 'button', onclick: () => resolve('not-opened'), 'aria-label': `No abrió: ${entry.text}` }, 'No abrió')));
 }
 
 function dayBlock(day) {
   return h('section', { class: 'day', 'aria-label': formatDayTitle(day.date) },
     h('h3', {}, formatDayTitle(day.date)),
-    h('ul', { class: 'entries' },
-      day.entries.map((entry) => h('li', { class: 'entry entry--compact' },
-        categoryBadge(categorize(entry)),
-        h('p', { class: 'entry__text' }, entry.text)))));
+    h('ul', { class: 'rows' },
+      day.entries.map((entry) => {
+        const category = categorize(entry);
+        return h('li', { class: 'row' },
+          icon(category),
+          h('span', { class: 'row__text' }, entry.text),
+          h('span', { class: 'row__meta' }, CATEGORY_LABELS[category]));
+      })));
 }
 
 export function renderWeek(root, ctx, { animate = false } = {}) {
@@ -72,34 +97,36 @@ export function renderWeek(root, ctx, { animate = false } = {}) {
   const days = summary.days.filter((day) => day.entries.length);
   const total = days.reduce((n, day) => n + day.entries.length, 0);
 
-  const go = (delta, focus) => {
+  const go = (delta) => {
     weekKey = shiftWeek(weekKey, delta);
-    ctx.refresh({ focus });
+    const reachedCurrent = weekRange(weekKey).start === weekRange(current).start;
+    ctx.refresh({ focus: delta > 0 && !reachedCurrent ? '#next-week' : '#prev-week' });
   };
 
-  root.append(
-    h('section', { class: 'section' },
-      h('h1', { class: 'hero-title', id: 'week-title', tabindex: '-1' }, formatWeekTitle(summary.start, summary.end, now)),
-      h('nav', { class: 'actions week-nav', 'aria-label': 'Cambiar de semana' },
-        h('button', { type: 'button', class: 'btn', id: 'prev-week', onclick: () => go(-1, '#prev-week') }, 'Semana anterior'),
-        h('button', { type: 'button', class: 'btn', id: 'next-week', disabled: isCurrentWeek, onclick: () => go(1, '#next-week') }, 'Semana siguiente'))),
-    h('section', { class: 'section', 'aria-labelledby': 'poso-title' },
-      h('h2', { id: 'poso-title' }, 'El poso'),
-      h('p', { class: 'muted' }, total
-        ? `${plural(total, 'hecho apuntado', 'hechos apuntados')} esta semana. Cada grano es uno, y caen en el orden en que pasaron.`
-        : 'Aún no hay nada en el poso de esta semana.'),
-      h('div', { class: 'poso' }, posoJar(summary, animate), countsList(summary)),
-      total || !isCurrentWeek ? null : h('p', {}, h('a', { href: '#hoy' }, 'Haz el repaso de hoy'))),
+  const emptyNote = isCurrentWeek
+    ? h('p', { class: 'muted' }, 'Aún no hay nada esta semana. ', h('a', { href: '#hoy' }, 'Haz el repaso de hoy'))
+    : h('p', { class: 'muted' }, 'Esta semana no apuntaste nada.');
+
+  root.append(h('div', { class: 'view' },
+    h('header', { class: 'view-header' },
+      h('h1', { tabindex: '-1' }, 'Semana'),
+      h('div', { class: 'week-nav' },
+        h('button', { type: 'button', id: 'prev-week', class: 'icon-button', 'aria-label': 'Semana anterior', 'aria-describedby': 'week-range', onclick: () => go(-1) }, glyph('chevron-left')),
+        h('p', { id: 'week-range', class: 'week-nav__range' }, formatWeekRange(summary.start, summary.end, now)),
+        h('button', { type: 'button', id: 'next-week', class: 'icon-button', 'aria-label': 'Semana siguiente', 'aria-describedby': 'week-range', disabled: isCurrentWeek, onclick: () => go(1) }, glyph('chevron-right')))),
+    h('section', { class: 'section', 'aria-labelledby': 'sediment-title' },
+      h('h2', { id: 'sediment-title' }, 'El poso'),
+      total ? h('p', { class: 'muted' }, `${plural(total, 'hecho', 'hechos')}, un grano por cada uno, en el orden en que pasaron.`) : emptyNote,
+      h('div', { class: 'sediment' }, sedimentJar(summary, animate), countsList(summary))),
     seeds.length
       ? h('section', { class: 'section', 'aria-labelledby': 'seeds-title' },
         h('h2', { id: 'seeds-title', tabindex: '-1' }, 'Por ver'),
-        h('p', { class: 'muted' }, 'Semillas de cualquier semana. Cuando sepas si han abierto algo, márcalo.'),
-        h('ul', { class: 'seeds' }, seeds.map((entry) => seedItem(ctx, entry))))
+        h('p', { class: 'muted' }, 'Semillas de cualquier semana. Márcalas cuando sepas si abrieron algo.'),
+        h('ul', { class: 'rows' }, seeds.map((entry) => seedItem(ctx, entry))))
       : h('h2', { id: 'seeds-title', tabindex: '-1', class: 'visually-hidden' }, 'No queda nada por ver'),
     days.length
       ? h('section', { class: 'section', 'aria-labelledby': 'days-title' },
         h('h2', { id: 'days-title' }, 'Día a día'),
         days.map(dayBlock))
-      : null,
-  );
+      : null));
 }
