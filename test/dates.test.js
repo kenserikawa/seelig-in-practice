@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createEntry, resolveEntry, toDateKey, fromDateKey, defaultReviewDate,
-  weekRange, shiftWeek, summarizeWeek, pendingSeeds, formatDayTitle, formatWeekTitle, reviewDateFor,
+  weekRange, shiftWeek, summarizeWeek, pendingSeeds, formatDayTitle, formatWeekTitle, reviewDateFor, reviewTitle,
 } from '../site/js/core.js';
 
 test('claves de fecha locales', () => {
@@ -71,4 +71,15 @@ test('fecha del repaso: la elegida si es razonable, si no la de por defecto', ()
   assert.equal(reviewDateFor('2026-12-12', now), '2026-12-10');
   assert.equal(reviewDateFor('0002-12-10', now), '2026-12-10');
   assert.equal(reviewDateFor('2026-02-30', now), '2026-12-10');
+});
+
+test('reviewTitle dice Hoy, Ayer o el día', () => {
+  const evening = new Date(2026, 11, 10, 22, 0);
+  assert.equal(reviewTitle('2026-12-10', evening), 'Hoy');
+  assert.equal(reviewTitle('2026-12-09', evening), 'Ayer');
+  assert.equal(reviewTitle('2026-12-03', evening), 'jueves, 3 de diciembre');
+  const pastMidnight = new Date(2026, 11, 11, 1, 30);
+  assert.equal(reviewTitle('2026-12-10', pastMidnight), 'Hoy');
+  assert.equal(reviewTitle('2026-12-09', pastMidnight), 'Ayer');
+  assert.equal(reviewTitle('2026-12-11', pastMidnight), 'viernes, 11 de diciembre');
 });

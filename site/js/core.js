@@ -152,6 +152,13 @@ export function pendingSeeds(entries) {
 
 const dayTitleFormat = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 
+export function reviewTitle(key, now) {
+  const today = defaultReviewDate(now);
+  if (key === today) return 'Hoy';
+  if (key === addDays(today, -1)) return 'Ayer';
+  return formatDayTitle(key);
+}
+
 export function formatDayTitle(key) {
   return dayTitleFormat.format(fromDateKey(key));
 }
@@ -282,4 +289,25 @@ export function buildIcs({ time, url, now }) {
     'END:VCALENDAR',
   ];
   return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
+}
+
+export const HINTS = [
+  '¿Qué te pasó que no esperabas?',
+  '¿Qué pequeño riesgo asumiste?',
+  '¿A quién diste las gracias?',
+  '¿Qué dejaste para otro día?',
+];
+
+export function hintAt(n) {
+  return HINTS[((n % HINTS.length) + HINTS.length) % HINTS.length];
+}
+
+export function withEntry(entries, entry) {
+  return entries.some((e) => e.id === entry.id)
+    ? entries.map((e) => (e.id === entry.id ? entry : e))
+    : [...entries, entry];
+}
+
+export function withoutEntry(entries, id) {
+  return entries.filter((e) => e.id !== id);
 }

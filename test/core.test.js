@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { categorize, createEntry, updateEntry, resolveEntry, isValidEntry, CATEGORIES } from '../site/js/core.js';
+import { categorize, createEntry, updateEntry, resolveEntry, isValidEntry, CATEGORIES, HINTS, hintAt, withEntry, withoutEntry } from '../site/js/core.js';
 
 const NOW = new Date(2026, 11, 10, 22, 30);
 const make = (over) => createEntry({ date: '2026-12-10', text: '  Le escribí a Ana ', ...over }, { now: NOW, id: 'e1' });
@@ -61,4 +61,31 @@ test('isValidEntry rechaza objetos mal formados', () => {
 
 test('orden de categorías', () => {
   assert.deepEqual(CATEGORIES, ['buena-suerte', 'buena-intencion', 'por-ver', 'suerte', 'espera']);
+});
+
+test('hintAt recorre las cuatro pistas en bucle', () => {
+  assert.equal(HINTS.length, 4);
+  assert.equal(hintAt(0), HINTS[0]);
+  assert.equal(hintAt(3), HINTS[3]);
+  assert.equal(hintAt(4), HINTS[0]);
+  assert.equal(hintAt(-1), HINTS[3]);
+});
+
+test('withEntry sustituye por id o añade, sin mutar', () => {
+  const a = createEntry({ date: '2026-12-10', text: 'a', dependedOnMe: false }, { id: 'a' });
+  const b = createEntry({ date: '2026-12-10', text: 'b', dependedOnMe: false }, { id: 'b' });
+  const list = [a];
+  const added = withEntry(list, b);
+  assert.deepEqual(added.map((e) => e.id), ['a', 'b']);
+  assert.equal(list.length, 1);
+  const edited = withEntry(added, { ...a, text: 'a2' });
+  assert.deepEqual(edited.map((e) => [e.id, e.text]), [['a', 'a2'], ['b', 'b']]);
+});
+
+test('withoutEntry quita por id, sin mutar', () => {
+  const a = createEntry({ date: '2026-12-10', text: 'a', dependedOnMe: false }, { id: 'a' });
+  const list = [a];
+  assert.deepEqual(withoutEntry(list, 'a'), []);
+  assert.deepEqual(withoutEntry(list, 'x'), [a]);
+  assert.equal(list.length, 1);
 });
