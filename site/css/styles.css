@@ -10,6 +10,7 @@
   --ink: #1B2A33;
   --ink-soft: #46565F;
   --line: #C5D0CF;
+  --control: #7A878C;
   --accent: #24563F;
   --on-accent: #FFFFFF;
   --focus: #1F5FA8;
@@ -50,6 +51,7 @@
     --ink: #E6ECEA;
     --ink-soft: #A9B6BC;
     --line: #33444F;
+    --control: #6F828E;
     --accent: #7CC49A;
     --on-accent: #0E1D15;
     --focus: #8DBDF2;
@@ -209,7 +211,7 @@ a { color: inherit; }
   gap: var(--space-2);
   min-height: 44px;
   padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
@@ -219,7 +221,7 @@ a { color: inherit; }
   transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 150ms var(--ease);
 }
 
-.btn:hover { border-color: var(--ink-soft); }
+.btn:hover { border-color: var(--ink); }
 
 .btn:active { transform: translateY(1px); }
 
@@ -269,7 +271,7 @@ input[type="time"] {
   width: 100%;
   min-height: 44px;
   padding: var(--space-3);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
@@ -304,13 +306,13 @@ legend { padding: 0; margin-bottom: var(--space-2); }
   min-width: 4.5rem;
   min-height: 44px;
   padding: 0 var(--space-4);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control);
   border-radius: 999px;
   background: var(--surface);
   transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
 }
 
-.choice input:hover + span { border-color: var(--ink-soft); }
+.choice input:hover + span { border-color: var(--ink); }
 
 .choice input:checked + span {
   background: var(--ink);
