@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createEntry, resolveEntry, toDateKey, fromDateKey, defaultReviewDate,
-  weekRange, shiftWeek, summarizeWeek, pendingSeeds, formatDayTitle, formatWeekTitle, reviewDateFor, reviewTitle,
+  weekRange, shiftWeek, summarizeWeek, pendingSeeds, formatDayTitle, formatWeekRange, reviewDateFor, reviewTitle,
 } from '../site/js/core.js';
 
 test('claves de fecha locales', () => {
@@ -54,12 +54,12 @@ test('título del día', () => {
   assert.equal(formatDayTitle('2026-12-10'), 'jueves, 10 de diciembre');
 });
 
-test('título de la semana', () => {
+test('rango de la semana', () => {
   const now = new Date(2026, 11, 10);
-  assert.equal(formatWeekTitle('2026-12-07', '2026-12-13', now), 'Semana del 7 al 13 de diciembre');
-  assert.equal(formatWeekTitle('2026-11-30', '2026-12-06', now), 'Semana del 30 de noviembre al 6 de diciembre');
-  assert.equal(formatWeekTitle('2025-12-29', '2026-01-04', now), 'Semana del 29 de diciembre de 2025 al 4 de enero de 2026');
-  assert.equal(formatWeekTitle('2025-11-03', '2025-11-09', now), 'Semana del 3 al 9 de noviembre de 2025');
+  assert.equal(formatWeekRange('2026-12-07', '2026-12-13', now), 'Del 7 al 13 de diciembre');
+  assert.equal(formatWeekRange('2026-11-30', '2026-12-06', now), 'Del 30 de noviembre al 6 de diciembre');
+  assert.equal(formatWeekRange('2025-12-29', '2026-01-04', now), 'Del 29 de diciembre de 2025 al 4 de enero de 2026');
+  assert.equal(formatWeekRange('2025-11-03', '2025-11-09', now), 'Del 3 al 9 de noviembre de 2025');
 });
 
 test('fecha del repaso: la elegida si es razonable, si no la de por defecto', () => {

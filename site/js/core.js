@@ -165,16 +165,16 @@ export function formatDayTitle(key) {
 
 const monthName = new Intl.DateTimeFormat('es-ES', { month: 'long' });
 
-export function formatWeekTitle(start, end, now) {
+export function formatWeekRange(start, end, now) {
   const a = fromDateKey(start);
   const b = fromDateKey(end);
   const year = (d) => (d.getFullYear() !== now.getFullYear() || a.getFullYear() !== b.getFullYear() ? ` de ${d.getFullYear()}` : '');
   const endText = `${b.getDate()} de ${monthName.format(b)}${year(b)}`;
   if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()) {
-    return `Semana del ${a.getDate()} al ${endText}`;
+    return `Del ${a.getDate()} al ${endText}`;
   }
   const startYear = a.getFullYear() !== b.getFullYear() ? ` de ${a.getFullYear()}` : '';
-  return `Semana del ${a.getDate()} de ${monthName.format(a)}${startYear} al ${endText}`;
+  return `Del ${a.getDate()} de ${monthName.format(a)}${startYear} al ${endText}`;
 }
 
 export function emptyData() {
