@@ -1,9 +1,10 @@
 import { createStore, requestPersistence } from './store.js';
 import { h } from './ui.js';
 import { renderAbout } from './views/about.js';
+import { renderToday } from './views/today.js';
 
 const ROUTES = {
-  '#hoy': (root) => root.append(h('h1', { tabindex: '-1' }, 'Hoy')),
+  '#hoy': renderToday,
   '#semana': (root) => root.append(h('h1', { tabindex: '-1' }, 'Semana')),
   '#idea': (root, ctx) => renderAbout(root, ctx, { intro: false }),
 };
@@ -58,6 +59,11 @@ const ctx = {
       if (opts.focus) main.querySelector(opts.focus)?.focus();
     }
     return saved;
+  },
+  // Vuelve a pintar sin cambiar datos (p. ej. al cambiar de fecha o entrar en edición).
+  refresh({ focus } = {}) {
+    render();
+    if (focus) main.querySelector(focus)?.focus();
   },
   go(hash) {
     location.hash = hash;
