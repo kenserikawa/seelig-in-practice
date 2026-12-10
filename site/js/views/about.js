@@ -54,10 +54,10 @@ function openReminder(ctx) {
       error.textContent = 'Elige una hora válida.';
       return;
     }
-    ctx.update((d) => ({ ...d, settings: { ...d.settings, reminderTime: time.value } }));
+    const saved = ctx.update((d) => ({ ...d, settings: { ...d.settings, reminderTime: time.value } }));
     download('buena-suerte.ics', 'text/calendar', ics);
     sheet.close(document.getElementById('reminder-row'));
-    showToast({ message: 'Evento descargado: ábrelo con tu calendario.' });
+    if (saved) showToast({ message: 'Evento descargado: ábrelo con tu calendario.' });
   };
   sheet = openSheet({
     title: 'Recordatorio diario',
@@ -98,7 +98,10 @@ function openBackup(ctx) {
     const incoming = result.data.entries.length;
     const question = `Se reemplazarán tus ${plural(current, 'hecho', 'hechos')} por los ${incoming} de la copia. ¿Seguir?`;
     if (!window.confirm(question)) return;
-    ctx.update(() => ({ ...result.data, settings: { ...result.data.settings, introSeen: true } }));
+    if (!ctx.update(() => ({ ...result.data, settings: { ...result.data.settings, introSeen: true } }))) {
+      error.textContent = 'No se ha podido guardar la copia en este navegador.';
+      return;
+    }
     sheet.close(document.getElementById('backup-row'));
     showToast({ message: `Copia importada: ${plural(incoming, 'hecho', 'hechos')}.` });
   });

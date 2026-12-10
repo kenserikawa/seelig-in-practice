@@ -42,12 +42,12 @@ function fromEntry(entry) {
   };
 }
 
-function entryForm({ values, outcome = null, idPrefix, submitLabel, hint = null, autofocus = false, stickySubmit = false, secondaryAction = null, onChange, onSubmit }) {
+function entryForm({ values, outcome = null, idPrefix, submitLabel, hint = null, stickySubmit = false, secondaryAction = null, onChange, onSubmit }) {
   const textId = `${idPrefix}text`;
   const counterId = `${idPrefix}count`;
   const text = h('textarea', {
     id: textId, name: 'text', class: 'text-input', rows: '3', maxlength: String(MAX_TEXT),
-    placeholder: hint, autofocus, 'aria-describedby': counterId,
+    placeholder: hint, 'aria-describedby': counterId,
   }, values.text);
   const counter = h('p', { id: counterId, class: 'counter' });
   const door = segmented({ name: 'door', legend: '¿Abre una puerta nueva?', options: DOOR_OPTIONS, value: values.door, id: `${idPrefix}door` });
@@ -68,6 +68,7 @@ function entryForm({ values, outcome = null, idPrefix, submitLabel, hint = null,
     secondaryAction);
 
   let ready = false;
+  let shownCategory = null;
   const sync = ({ reveal }) => {
     const current = readForm(form);
     onChange?.(current);
@@ -80,11 +81,10 @@ function entryForm({ values, outcome = null, idPrefix, submitLabel, hint = null,
     if (!showDoor) for (const radio of form.elements.door) radio.checked = false;
     ready = Boolean(answers.text.trim()) && answers.dependedOnMe !== null && (answers.dependedOnMe === false || Boolean(answers.opensDoor));
     submit.disabled = !ready;
-    preview.replaceChildren();
-    if (ready) {
-      const category = categorize({ ...answers, outcome: answers.opensDoor === 'maybe' ? outcome : null });
-      preview.append('Quedará como', icon(category), h('strong', {}, CATEGORY_LABELS[category]));
-    }
+    const category = ready ? categorize({ ...answers, outcome: answers.opensDoor === 'maybe' ? outcome : null }) : null;
+    if (category === shownCategory) return;
+    shownCategory = category;
+    preview.replaceChildren(...(category ? ['Quedará como ', icon(category), h('strong', {}, CATEGORY_LABELS[category])] : []));
   };
 
   form.addEventListener('input', () => sync({ reveal: true }));
@@ -108,8 +108,9 @@ function openEditor(ctx, entry) {
   let sheet = null;
   const remove = h('button', { type: 'button', class: 'button button--danger' }, 'Borrar');
   remove.addEventListener('click', () => {
-    ctx.update((d) => ({ ...d, entries: withoutEntry(d.entries, entry.id) }));
+    const saved = ctx.update((d) => ({ ...d, entries: withoutEntry(d.entries, entry.id) }));
     sheet.close();
+    if (!saved) return;
     const toast = showToast({
       message: `Borrado: ${entry.text}`,
       actionLabel: 'Deshacer',
@@ -117,7 +118,7 @@ function openEditor(ctx, entry) {
         ctx.update((d) => ({ ...d, entries: withEntry(d.entries, entry) }));
         document.getElementById(rowId(entry))?.focus();
       },
-      fallbackFocus: () => document.getElementById('entry-text'),
+      fallbackFocus: () => document.getElementById('day-title'),
     });
     toast.action.focus();
   });
@@ -127,7 +128,6 @@ function openEditor(ctx, entry) {
     outcome: entry.outcome,
     idPrefix: 'edit-',
     submitLabel: 'Guardar cambios',
-    autofocus: true,
     secondaryAction: remove,
     onSubmit: (answers) => {
       const updated = updateEntry(entry, answers);
@@ -178,7 +178,7 @@ function dayContent(ctx, date) {
   lastSavedId = null;
   return [
     form,
-    h('section', { class: 'section', 'aria-labelledby': 'day-title' }, h('h2', { id: 'day-title' }, 'Lo que has apuntado'), list),
+    h('section', { class: 'section', 'aria-labelledby': 'day-title' }, h('h2', { id: 'day-title', tabindex: '-1' }, 'Lo que has apuntado'), list),
   ];
 }
 

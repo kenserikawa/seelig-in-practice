@@ -79,9 +79,19 @@ export function openSheet({ title, content, returnFocus }) {
     focusAfterClose = target;
     if (dialog.open) dialog.close();
   };
+  const isOnBackdrop = (event) => {
+    if (event.target !== dialog) return false;
+    const box = dialog.getBoundingClientRect();
+    return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+  };
+  let pressedOnBackdrop = false;
   closeButton.addEventListener('click', () => close());
+  dialog.addEventListener('pointerdown', (event) => {
+    pressedOnBackdrop = isOnBackdrop(event);
+  });
   dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) close();
+    if (pressedOnBackdrop && isOnBackdrop(event)) close();
+    pressedOnBackdrop = false;
   });
   dialog.addEventListener('close', () => {
     dialog.remove();
@@ -95,27 +105,27 @@ export function openSheet({ title, content, returnFocus }) {
 
 let toastTimer = null;
 
-export function showToast({ message, actionLabel, onAction, fallbackFocus }) {
+export function showToast({ message, actionLabel, onAction, fallbackFocus, persistent = false }) {
   const region = document.getElementById('toast-region');
   clearTimeout(toastTimer);
-  const toast = h('div', { class: 'toast' }, h('span', { class: 'toast__message' }, message));
+  const toast = h('div', { class: 'toast' }, h('span', { id: 'toast-message', class: 'toast__message' }, message));
   const dismiss = () => {
     clearTimeout(toastTimer);
     if (!toast.isConnected) return;
     const hadFocus = toast.contains(document.activeElement);
     toast.remove();
-    if (hadFocus) fallbackFocus?.()?.focus();
+    if (hadFocus) fallbackFocus?.()?.focus({ preventScroll: true });
   };
   const schedule = () => {
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(dismiss, TOAST_MS);
+    if (!persistent) toastTimer = setTimeout(dismiss, TOAST_MS);
   };
   let action = null;
   if (actionLabel) {
-    action = h('button', { type: 'button', class: 'toast__action' }, actionLabel);
+    action = h('button', { type: 'button', class: 'toast__action', 'aria-describedby': 'toast-message' }, actionLabel);
     action.addEventListener('click', () => {
       dismiss();
-      onAction();
+      onAction?.();
     });
     toast.append(action);
   }

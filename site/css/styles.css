@@ -46,7 +46,7 @@
   --leading-tight: 1.2;
   --leading-normal: 1.5;
   --header-height: 52px;
-  --tab-bar-height: 56px;
+  --tab-bar-height: 60px;
   --font-system: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
@@ -83,6 +83,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: 72px;
+  scroll-padding-bottom: calc(var(--control-lg) + var(--space-4));
 }
 
 body {
@@ -302,6 +303,7 @@ button {
     right: 0;
     bottom: 0;
     left: 0;
+    height: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
     z-index: 10;
     justify-content: space-around;
     padding: var(--space-1) var(--space-4) calc(var(--space-1) + env(safe-area-inset-bottom));
@@ -313,6 +315,10 @@ button {
 
   body:not(.is-intro) .page {
     padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--space-6));
+  }
+
+  html {
+    scroll-padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--control-lg) + var(--space-4));
   }
 }
 
@@ -917,9 +923,17 @@ button {
   pointer-events: none;
 }
 
+body:has(.entry-form__submit) .toast-region {
+  bottom: calc(var(--space-3) + var(--control-lg) + var(--space-3) + env(safe-area-inset-bottom));
+}
+
 @media (max-width: 767px) {
   body:not(.is-intro) .toast-region {
     bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--space-3));
+  }
+
+  body:not(.is-intro):has(.entry-form__submit) .toast-region {
+    bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--space-3) + var(--control-lg) + var(--space-3));
   }
 }
 

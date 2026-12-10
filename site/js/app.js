@@ -39,7 +39,7 @@ const ctx = {
     const result = store.update(mutator, data);
     data = result.data;
     if (!result.saved) {
-      showToast({ message: SAVE_FAILED });
+      showToast({ message: SAVE_FAILED, actionLabel: 'Entendido', persistent: true });
     } else if (!persistenceAsked) {
       persistenceAsked = true;
       requestPersistence();
@@ -106,4 +106,4 @@ window.addEventListener('pageshow', (event) => {
 });
 
 render({ animate: true });
-if (loaded.warning) showToast({ message: loaded.warning });
+if (loaded.warning) showToast({ message: loaded.warning, actionLabel: 'Entendido', persistent: true });

@@ -47,10 +47,11 @@ function countsList(summary) {
 
 function seedItem(ctx, entry) {
   const resolve = (outcome) => {
-    ctx.update((d) => ({
+    const saved = ctx.update((d) => ({
       ...d,
       entries: d.entries.map((e) => (e.id === entry.id && categorize(e) === 'por-ver' ? resolveEntry(e, outcome, ctx.now()) : e)),
     }));
+    if (!saved) return;
     const toast = showToast({
       message: RESOLVED_MESSAGE[outcome],
       actionLabel: 'Deshacer',
