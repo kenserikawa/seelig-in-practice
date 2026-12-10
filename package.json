@@ -6,7 +6,11 @@
   "type": "module",
   "scripts": {
     "test": "node --test && TZ=America/Los_Angeles node --test",
-    "serve": "python3 -m http.server 8080 -d site"
+    "serve": "python3 -m http.server 8080 -d site",
+    "deploy": "dirploy"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "dirploy": "^0.2.0"
+  }
 }

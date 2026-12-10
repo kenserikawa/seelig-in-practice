@@ -1,0 +1,9 @@
+{
+  "source": "site",
+  "path": "seelig-in-practice",
+  "branch": "master",
+  "localRepo": "../KenSerikawa.github.io",
+  "clean": true,
+  "nojekyll": false,
+  "index": false
+}
