@@ -99,3 +99,67 @@ export function isValidEntry(value) {
   if (outcome === null) return resolvedAt === null;
   return OUTCOMES.includes(outcome) && isIsoString(resolvedAt);
 }
+
+// ---------------------------------------------------------------------------
+// Fechas (siempre en hora local; nunca `new Date('YYYY-MM-DD')`, que es UTC)
+// ---------------------------------------------------------------------------
+
+const pad = (n) => String(n).padStart(2, '0');
+
+export function toDateKey(d) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function fromDateKey(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function addDays(key, n) {
+  const d = fromDateKey(key);
+  d.setDate(d.getDate() + n);
+  return toDateKey(d);
+}
+
+// El repaso nocturno a veces pasa de medianoche: antes de las 04:00 cuenta
+// como el día anterior.
+export function defaultReviewDate(now) {
+  const key = toDateKey(now);
+  return now.getHours() < 4 ? addDays(key, -1) : key;
+}
+
+export function weekRange(key) {
+  const offset = (fromDateKey(key).getDay() + 6) % 7; // lunes = 0
+  const start = addDays(key, -offset);
+  return { start, end: addDays(start, 6) };
+}
+
+export function shiftWeek(key, delta) {
+  return addDays(key, 7 * delta);
+}
+
+export function summarizeWeek(entries, key) {
+  const { start, end } = weekRange(key);
+  const counts = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
+  const days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(start, i), entries: [] }));
+  const byDate = new Map(days.map((day) => [day.date, day]));
+  for (const entry of entries) {
+    const day = byDate.get(entry.date);
+    if (!day) continue;
+    day.entries.push(entry);
+    counts[categorize(entry)] += 1;
+  }
+  return { start, end, counts, days };
+}
+
+export function pendingSeeds(entries) {
+  return entries
+    .filter((e) => categorize(e) === 'por-ver')
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
+}
+
+const dayTitleFormat = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+
+export function formatDayTitle(key) {
+  return dayTitleFormat.format(fromDateKey(key));
+}
